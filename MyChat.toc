@@ -1,0 +1,16 @@
+## Interface: 16001
+## Title: MyChat
+## Notes: Lightweight enhancements for the default Blizzard chat frames.
+## Author: MyChat
+## Version: 0.1.0
+## SavedVariables: MyChatDB
+## SavedVariablesPerCharacter: MyChatCharDB
+
+Core.lua
+Modules\Formatting.lua
+Modules\Tabs.lua
+Modules\Navigation.lua
+Modules\LinksAndCopy.lua
+Modules\Appearance.lua
+Modules\History.lua
+Options.lua
