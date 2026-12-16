@@ -184,7 +184,7 @@ local function ShowCopyChatPopup(chatFrame)
 		local count = chatFrame:GetNumMessages() or 0
 		for i = 1, count do
 			local msg = chatFrame:GetMessageInfo(i)
-			if type(msg) == "string" and msg ~= "" then
+			if not ns:IsSecret(msg) and type(msg) == "string" and msg ~= "" then
 				table.insert(lines, StripChatEscapes(msg))
 			end
 		end
@@ -237,7 +237,7 @@ local function URLFilter(_, _, msg, ...)
 	if not (ns.db and ns.db.linksAndCopy and ns.db.linksAndCopy.clickableURLs) then
 		return false, msg, ...
 	end
-	if type(msg) ~= "string" or msg:find("|Hmychaturl:", 1, true) then
+	if ns:IsSecret(msg) or type(msg) ~= "string" or msg:find("|Hmychaturl:", 1, true) then
 		return false, msg, ...
 	end
 
@@ -271,7 +271,7 @@ function mod:OnEnable()
 
 	if type(SetItemRef) == "function" then
 		hooksecurefunc("SetItemRef", function(link)
-			if type(link) == "string" and link:sub(1, 10) == "mychaturl:" then
+			if not ns:IsSecret(link) and type(link) == "string" and link:sub(1, 10) == "mychaturl:" then
 				local url = link:sub(11)
 				ShowURLPopup(url)
 			end

@@ -31,12 +31,12 @@ local function SaveHistory()
 		local entries = {}
 		for idx = startIdx, total do
 			local text, r, g, b = frame:GetMessageInfo(idx)
-			if type(text) == "string" and text ~= "" and text ~= SEPARATOR_TEXT then
+			if not ns:IsSecret(text) and type(text) == "string" and text ~= "" and text ~= SEPARATOR_TEXT then
 				table.insert(entries, {
 					text = text,
-					r = r or 1,
-					g = g or 1,
-					b = b or 1,
+					r = (not ns:IsSecret(r) and type(r) == "number") and r or 1,
+					g = (not ns:IsSecret(g) and type(g) == "number") and g or 1,
+					b = (not ns:IsSecret(b) and type(b) == "number") and b or 1,
 				})
 			end
 		end

@@ -81,6 +81,10 @@ function ns:RegisterModule(name, mod)
 	return mod
 end
 
+function ns:IsSecret(val)
+	return issecretvalue ~= nil and issecretvalue(val)
+end
+
 function ns:Print(msg)
 	local frame = DEFAULT_CHAT_FRAME or ChatFrame1
 	if frame and frame.AddMessage then

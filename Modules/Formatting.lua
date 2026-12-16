@@ -82,7 +82,7 @@ end
 local levelCache = {}
 
 local function StripRealm(name)
-	if type(name) ~= "string" or name == "" then
+	if ns:IsSecret(name) or type(name) ~= "string" or name == "" then
 		return nil
 	end
 	return name:match("^([^%-]+)")
@@ -94,8 +94,9 @@ local function CacheUnitLevel(unit)
 	end
 	if UnitExists(unit) and UnitIsPlayer(unit) then
 		local lvl = UnitLevel(unit)
-		local short = StripRealm(UnitName(unit))
-		if short and lvl and lvl > 0 then
+		local rawName = UnitName(unit)
+		local short = StripRealm(rawName)
+		if short and not ns:IsSecret(lvl) and type(lvl) == "number" and lvl > 0 then
 			levelCache[short] = lvl
 		end
 	end
@@ -236,7 +237,7 @@ local function HookChatFrame(frame)
 
 	local origAddMessage = frame.AddMessage
 	frame.AddMessage = function(self, text, ...)
-		if not ns.bypassFormatting and type(text) == "string" and text ~= "" and ns.db and ns.db.formatting then
+		if not ns.bypassFormatting and not ns:IsSecret(text) and type(text) == "string" and text ~= "" and ns.db and ns.db.formatting then
 			local cfg = GetEffectiveConfig(self)
 			if cfg.shortChannels then
 				text = ShortenChannels(text)
