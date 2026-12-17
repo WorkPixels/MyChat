@@ -74,6 +74,7 @@ local function CreateDarkDialog(name, width, height, titleText)
 	title:SetPoint("TOPLEFT", 12, -10)
 	title:SetText(titleText)
 	title:SetTextColor(0.30, 0.78, 1.00)
+	frame._title = title
 
 	return frame
 end
@@ -145,25 +146,67 @@ local function StripChatEscapes(text)
 	return text
 end
 
+local function HookFrameCopyBuffer(frame)
+	if not frame or frame == ChatFrame2 or frame._myChatCopyBufferHooked then
+		return
+	end
+	if type(frame.AddMessage) ~= "function" then
+		return
+	end
+
+	frame._myChatCopyLines = frame._myChatCopyLines or {}
+	hooksecurefunc(frame, "AddMessage", function(self, text)
+		if ns:IsSecret(text) or type(text) ~= "string" or text == "" then
+			return
+		end
+		local buf = self._myChatCopyLines
+		if not buf then
+			buf = {}
+			self._myChatCopyLines = buf
+		end
+		table.insert(buf, text)
+		if #buf > 200 then
+			table.remove(buf, 1)
+		end
+	end)
+
+	frame._myChatCopyBufferHooked = true
+end
+
 local function ShowCopyChatPopup(chatFrame)
 	if not chatCopyFrame then
 		chatCopyFrame = CreateDarkDialog("MyChatCopyFrame", 540, 360, "Copy Chat")
 
-		local scrollFrame = CreateFrame("ScrollFrame", "MyChatCopyScrollFrame", chatCopyFrame, "UIPanelScrollFrameTemplate")
-		scrollFrame:SetPoint("TOPLEFT", 12, -32)
-		scrollFrame:SetPoint("BOTTOMRIGHT", -32, 42)
+		local innerTex = chatCopyFrame:CreateTexture(nil, "BORDER")
+		innerTex:SetPoint("TOPLEFT", 12, -32)
+		innerTex:SetPoint("BOTTOMRIGHT", -28, 42)
+		innerTex:SetColorTexture(0.04, 0.05, 0.07, 0.95)
 
-		local editBox = CreateFrame("EditBox", nil, scrollFrame)
-		editBox:SetMultiLine(true)
-		editBox:SetMaxLetters(0)
-		editBox:SetFontObject("ChatFontNormal")
-		editBox:SetWidth(480)
+		local ok, scrollFrame = pcall(CreateFrame, "ScrollFrame", "MyChatCopyScrollFrame", chatCopyFrame, "ScrollFrameTemplate")
+		if not ok or not scrollFrame then
+			scrollFrame = CreateFrame("ScrollFrame", "MyChatCopyScrollFrame", chatCopyFrame, "UIPanelScrollFrameTemplate")
+		end
+		scrollFrame:SetPoint("TOPLEFT", 12, -32)
+		scrollFrame:SetPoint("BOTTOMRIGHT", -28, 42)
+		scrollFrame:EnableMouse(true)
+
+		local editBox = CreateFrame("EditBox", "MyChatCopyEditBox", scrollFrame)
+		scrollFrame:SetScrollChild(editBox)
+		editBox:SetTextColor(1, 1, 1, 1)
 		editBox:SetAutoFocus(false)
+		editBox:SetMultiLine(true)
+		editBox:SetFontObject(GameFontHighlightSmall)
+		editBox:SetMaxLetters(99999)
+		editBox:EnableMouse(true)
+		editBox:SetWidth(476)
 		editBox:SetScript("OnEscapePressed", function()
 			chatCopyFrame:Hide()
 		end)
 
-		scrollFrame:SetScrollChild(editBox)
+		scrollFrame:SetScript("OnMouseDown", function()
+			editBox:SetFocus()
+		end)
+
 		chatCopyFrame._scrollFrame = scrollFrame
 		chatCopyFrame._editBox = editBox
 
@@ -190,14 +233,37 @@ local function ShowCopyChatPopup(chatFrame)
 		end
 	end
 
+	if #lines == 0 and chatFrame and type(chatFrame._myChatCopyLines) == "table" then
+		for _, msg in ipairs(chatFrame._myChatCopyLines) do
+			if not ns:IsSecret(msg) and type(msg) == "string" and msg ~= "" then
+				table.insert(lines, StripChatEscapes(msg))
+			end
+		end
+	end
+
+	local content = (#lines > 0) and table.concat(lines, "\n") or "(No copyable messages in this chat tab yet.)"
+
+	if chatCopyFrame._title then
+		chatCopyFrame._title:SetText("Copy Chat (" .. #lines .. " lines)")
+	end
 	chatCopyFrame:Show()
-	chatCopyFrame._editBox:SetText(table.concat(lines, "\n"))
+	chatCopyFrame._editBox:SetText(content)
+	if chatCopyFrame._editBox.SetCursorPosition then
+		chatCopyFrame._editBox:SetCursorPosition(0)
+	end
+	if chatCopyFrame._scrollFrame.UpdateScrollChildRect then
+		chatCopyFrame._scrollFrame:UpdateScrollChildRect()
+	end
 	chatCopyFrame._editBox:SetFocus()
 	chatCopyFrame._editBox:HighlightText()
 end
 
 local function CreateCopyButton(frame)
-	if not frame or frame == ChatFrame2 or frame._myChatCopyBtn then
+	if not frame or frame == ChatFrame2 then
+		return
+	end
+	HookFrameCopyBuffer(frame)
+	if frame._myChatCopyBtn then
 		return
 	end
 
