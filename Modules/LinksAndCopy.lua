@@ -138,11 +138,14 @@ local function StripChatEscapes(text)
 	if type(text) ~= "string" then
 		return ""
 	end
+	text = text:gsub("|H.-|h(.-)|h", "%1")
+	text = text:gsub("|cn[^:]+:", "")
 	text = text:gsub("|c%x%x%x%x%x%x%x%x", "")
 	text = text:gsub("|r", "")
 	text = text:gsub("|T.-|t", "")
 	text = text:gsub("|A.-|a", "")
-	text = text:gsub("|H.-|h(.-)|h", "%1")
+	text = text:gsub("|K.-|k", "")
+	text = text:gsub("|", "||")
 	return text
 end
 
@@ -225,7 +228,8 @@ local function ShowCopyChatPopup(chatFrame)
 	local lines = {}
 	if chatFrame and chatFrame.GetNumMessages and chatFrame.GetMessageInfo then
 		local count = chatFrame:GetNumMessages() or 0
-		for i = 1, count do
+		local startIdx = math.max(1, count - 149)
+		for i = startIdx, count do
 			local msg = chatFrame:GetMessageInfo(i)
 			if not ns:IsSecret(msg) and type(msg) == "string" and msg ~= "" then
 				table.insert(lines, StripChatEscapes(msg))
@@ -254,8 +258,27 @@ local function ShowCopyChatPopup(chatFrame)
 	if chatCopyFrame._scrollFrame.UpdateScrollChildRect then
 		chatCopyFrame._scrollFrame:UpdateScrollChildRect()
 	end
+	if chatCopyFrame._scrollFrame.SetVerticalScroll then
+		chatCopyFrame._scrollFrame:SetVerticalScroll(0)
+	end
 	chatCopyFrame._editBox:SetFocus()
-	chatCopyFrame._editBox:HighlightText()
+
+	if C_Timer and C_Timer.After then
+		C_Timer.After(0, function()
+			if chatCopyFrame and chatCopyFrame:IsShown() then
+				if chatCopyFrame._scrollFrame.UpdateScrollChildRect then
+					chatCopyFrame._scrollFrame:UpdateScrollChildRect()
+				end
+				if chatCopyFrame._scrollFrame.GetVerticalScrollRange and chatCopyFrame._scrollFrame.SetVerticalScroll then
+					local maxScroll = chatCopyFrame._scrollFrame:GetVerticalScrollRange() or 0
+					chatCopyFrame._scrollFrame:SetVerticalScroll(math.max(0, maxScroll))
+				end
+				if chatCopyFrame._editBox.SetCursorPosition then
+					chatCopyFrame._editBox:SetCursorPosition(#content)
+				end
+			end
+		end)
+	end
 end
 
 local function CreateCopyButton(frame)
