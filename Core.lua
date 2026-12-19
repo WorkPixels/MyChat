@@ -6,6 +6,13 @@ ns.moduleOrder = {}
 ns.slashHandlers = {}
 ns.bypassFormatting = false
 
+ns.FONT_OPTIONS = {
+	{ value = "Fonts\\FRIZQT__.TTF", label = "Friz Quadrata" },
+	{ value = "Fonts\\ARIALN.TTF", label = "Arial Narrow" },
+	{ value = "Fonts\\MORPHEUS.TTF", label = "Morpheus" },
+	{ value = "Fonts\\SKURRI.TTF", label = "Skurri" },
+}
+
 ns.DEFAULTS = {
 	formatting = {
 		timestamps = true,
@@ -38,12 +45,29 @@ ns.DEFAULTS = {
 		unclampFrames = true,
 		editBoxOnTop = false,
 		customFont = false,
+		font = "Fonts\\FRIZQT__.TTF",
 		fontSize = 13,
 		fontOutline = "",
 	},
 	history = {
 		enabled = true,
 		maxLines = 100,
+	},
+	whisperMessenger = {
+		enabled = true,
+		autoPopup = true,
+		suppressInCombat = true,
+		hideFromDefaultChat = true,
+		showBadge = true,
+		badgePos = nil,
+		windowWidth = 580,
+		windowHeight = 420,
+		windowPos = nil,
+		font = "Fonts\\FRIZQT__.TTF",
+		fontSize = 12,
+		playSound = true,
+		saveHistory = true,
+		maxMessagesPerThread = 50,
 	},
 }
 

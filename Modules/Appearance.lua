@@ -109,9 +109,10 @@ function mod:ApplyFonts()
 		local perTabSize = tabOverride and type(tabOverride.fontSize) == "number" and tabOverride.fontSize or nil
 
 		if cfg.customFont then
+			local fontPath = cfg.font or orig.path
 			local size = perTabSize or cfg.fontSize or orig.size
 			local outline = cfg.fontOutline or ""
-			frame:SetFont(orig.path, size, outline)
+			frame:SetFont(fontPath, size, outline)
 		else
 			local size = perTabSize or orig.size
 			frame:SetFont(orig.path, size, orig.flags)

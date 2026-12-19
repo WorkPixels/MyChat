@@ -1099,6 +1099,15 @@ local function BuildAppearancePanel(parent)
 	)
 	cycOutline:SetPoint("TOPLEFT", 16, -234)
 
+	local cycChatFont = CreateOptionCycle(
+		panel,
+		"Chat Font",
+		ns.FONT_OPTIONS,
+		function() return ns.db.appearance.font end,
+		function(v) ns.db.appearance.font = v end
+	)
+	cycChatFont:SetPoint("TOPLEFT", 16, -268)
+
 	local badge = CreatePendingBadge(panel, "Appearance")
 	badge:SetPoint("BOTTOMLEFT", 16, 16)
 
@@ -1401,6 +1410,122 @@ local function BuildProfilesPanel(parent)
 	return panel
 end
 
+local function BuildWhispersPanel(parent)
+	local panel = CreateFrame("Frame", nil, parent)
+	panel:SetAllPoints()
+
+	local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+	title:SetPoint("TOPLEFT", 16, -14)
+	title:SetText("WoW DMs")
+	title:SetTextColor(0.30, 0.78, 1.00)
+
+	local desc = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	desc:SetPoint("TOPLEFT", 16, -42)
+	desc:SetWidth(454)
+	desc:SetJustifyH("LEFT")
+	desc:SetText("Dedicated DM conversation window for incoming and outgoing whispers (/mw).")
+	desc:SetTextColor(0.75, 0.80, 0.86)
+
+	local cbEnabled = CreateCheckbox(
+		panel,
+		"Enable WoW DMs",
+		"Track regular and Battle.net whispers in the WoW DMs window.",
+		function() return ns.db.whisperMessenger.enabled end,
+		function(v) ns.db.whisperMessenger.enabled = v end
+	)
+	cbEnabled:SetPoint("TOPLEFT", 16, -68)
+
+	local cbAutoPopup = CreateCheckbox(
+		panel,
+		"Auto-popup on incoming whisper",
+		"Automatically open WoW DMs when someone whispers you.",
+		function() return ns.db.whisperMessenger.autoPopup end,
+		function(v) ns.db.whisperMessenger.autoPopup = v end
+	)
+	cbAutoPopup:SetPoint("TOPLEFT", 16, -100)
+
+	local cbCombat = CreateCheckbox(
+		panel,
+		"Suppress popup during combat (show unread badge)",
+		"In combat, show a compact floating 'WoW DMs (N)' badge instead of popping up the full window.",
+		function() return ns.db.whisperMessenger.suppressInCombat end,
+		function(v) ns.db.whisperMessenger.suppressInCombat = v end
+	)
+	cbCombat:SetPoint("TOPLEFT", 16, -132)
+
+	local cbHideDefault = CreateCheckbox(
+		panel,
+		"Hide whispers from default chat / W tab",
+		"Keep whispers inside WoW DMs instead of echoing them into regular chat frames.",
+		function() return ns.db.whisperMessenger.hideFromDefaultChat end,
+		function(v) ns.db.whisperMessenger.hideFromDefaultChat = v end
+	)
+	cbHideDefault:SetPoint("TOPLEFT", 16, -164)
+
+	local cbBadge = CreateCheckbox(
+		panel,
+		"Show floating WoW DMs button",
+		"Keep the draggable 'WoW DMs' button visible on screen when the window is closed (also shows unread count).",
+		function() return ns.db.whisperMessenger.showBadge end,
+		function(v) ns.db.whisperMessenger.showBadge = v end
+	)
+	cbBadge:SetPoint("TOPLEFT", 16, -196)
+
+	local cbSound = CreateCheckbox(
+		panel,
+		"Play sound on incoming whisper",
+		"Play a subtle tell alert when a new whisper arrives.",
+		function() return ns.db.whisperMessenger.playSound end,
+		function(v) ns.db.whisperMessenger.playSound = v end
+	)
+	cbSound:SetPoint("TOPLEFT", 16, -228)
+
+	local cbSave = CreateCheckbox(
+		panel,
+		"Save whisper conversations across /reload",
+		"Persist recent whisper threads per character in SavedVariables.",
+		function() return ns.db.whisperMessenger.saveHistory end,
+		function(v) ns.db.whisperMessenger.saveHistory = v end
+	)
+	cbSave:SetPoint("TOPLEFT", 16, -260)
+
+	local slFontSize = CreateSlider(
+		panel,
+		"DM Font Size",
+		10,
+		20,
+		1,
+		function() return ns.db.whisperMessenger.fontSize or 12 end,
+		function(v) ns.db.whisperMessenger.fontSize = v end
+	)
+	slFontSize:SetPoint("TOPLEFT", 16, -296)
+
+	local cycDMFont = CreateOptionCycle(
+		panel,
+		"DM Font",
+		ns.FONT_OPTIONS,
+		function() return ns.db.whisperMessenger.font end,
+		function(v) ns.db.whisperMessenger.font = v end
+	)
+	cycDMFont:SetPoint("TOPLEFT", 16, -348)
+
+	local openBtn = CreateActionButton(panel, "Open WoW DMs", 160, 26, function()
+		if ns.modules.WhisperMessenger and ns.modules.WhisperMessenger.Open then
+			ns.modules.WhisperMessenger:Open()
+		end
+	end)
+	openBtn:SetPoint("TOPLEFT", 16, -384)
+
+	local clearBtn = CreateActionButton(panel, "Clear DM History", 160, 26, function()
+		if ns.modules.WhisperMessenger and ns.modules.WhisperMessenger.ClearHistory then
+			ns.modules.WhisperMessenger:ClearHistory()
+		end
+	end)
+	clearBtn:SetPoint("TOPLEFT", 188, -384)
+
+	return panel
+end
+
 local function CreateMainFrame()
 	if mainFrame then
 		return mainFrame
@@ -1437,7 +1562,7 @@ local function CreateMainFrame()
 
 	local versionText = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 	versionText:SetPoint("LEFT", title, "RIGHT", 8, -1)
-	versionText:SetText("v0.1.3")
+	versionText:SetText("v0.1.4")
 	versionText:SetTextColor(0.55, 0.60, 0.68)
 
 	local closeBtn = CreateActionButton(header, "X", 24, 22, function()
@@ -1492,6 +1617,7 @@ local function CreateMainFrame()
 		{ key = "links", label = "Links & Copy", build = BuildLinksAndCopyPanel },
 		{ key = "appearance", label = "Appearance", build = BuildAppearancePanel },
 		{ key = "history", label = "History", build = BuildHistoryPanel },
+		{ key = "whispers", label = "WoW DMs", build = BuildWhispersPanel },
 		{ key = "profiles", label = "Profiles", build = BuildProfilesPanel },
 	}
 
