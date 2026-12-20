@@ -1562,7 +1562,7 @@ local function CreateMainFrame()
 
 	local versionText = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 	versionText:SetPoint("LEFT", title, "RIGHT", 8, -1)
-	versionText:SetText("v0.1.4")
+	versionText:SetText("v0.1.5")
 	versionText:SetTextColor(0.55, 0.60, 0.68)
 
 	local closeBtn = CreateActionButton(header, "X", 24, 22, function()

@@ -256,21 +256,26 @@ local function RefreshSidebar()
 				avChar:SetTextColor(1, 1, 1)
 				row._avChar = avChar
 
-				local nameText = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-				nameText:SetPoint("TOPLEFT", avatar, "TOPRIGHT", 8, 2)
-				nameText:SetWidth(94)
-				nameText:SetJustifyH("LEFT")
-				nameText:SetWordWrap(false)
-				row._nameText = nameText
-
 				local timeText = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-				timeText:SetPoint("TOPRIGHT", -20, -6)
+				timeText:SetPoint("TOPRIGHT", -18, -6)
+				timeText:SetJustifyH("RIGHT")
+				timeText:SetWordWrap(false)
 				timeText:SetTextColor(0.55, 0.60, 0.68)
 				row._timeText = timeText
 
+				local nameText = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+				nameText:SetPoint("TOPLEFT", avatar, "TOPRIGHT", 8, 2)
+				nameText:SetPoint("RIGHT", timeText, "LEFT", -4, 0)
+				nameText:SetJustifyH("LEFT")
+				nameText:SetWordWrap(false)
+				if nameText.SetMaxLines then
+					nameText:SetMaxLines(1)
+				end
+				row._nameText = nameText
+
 				local previewText = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 				previewText:SetPoint("BOTTOMLEFT", avatar, "BOTTOMRIGHT", 8, -2)
-				previewText:SetWidth(120)
+				previewText:SetPoint("RIGHT", row, "RIGHT", -36, 0)
 				previewText:SetJustifyH("LEFT")
 				previewText:SetWordWrap(false)
 				row._previewText = previewText
