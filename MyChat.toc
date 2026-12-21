@@ -2,7 +2,7 @@
 ## Title: MyChat
 ## Notes: Lightweight enhancements for the default Blizzard chat frames.
 ## Author: MyChat
-## Version: 0.1.5
+## Version: 0.1.6
 ## X-Curse-Project-ID: 1880414
 ## SavedVariables: MyChatDB
 ## SavedVariablesPerCharacter: MyChatCharDB

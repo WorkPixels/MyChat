@@ -42,60 +42,69 @@ local function CreateDarkDialog(name, width, height, titleText)
 		table.insert(UISpecialFrames, name)
 	end
 
+	local t = ns:GetTheme()
 	local bg = frame:CreateTexture(nil, "BACKGROUND")
 	bg:SetAllPoints()
-	bg:SetColorTexture(0.07, 0.08, 0.10, 0.96)
+	bg:SetColorTexture(unpack(t.bg))
+	frame._bg = bg
 
 	local top = frame:CreateTexture(nil, "BORDER")
 	top:SetHeight(1)
 	top:SetPoint("TOPLEFT")
 	top:SetPoint("TOPRIGHT")
-	top:SetColorTexture(0.28, 0.32, 0.38, 1)
+	top:SetColorTexture(unpack(t.border))
 
 	local bottom = frame:CreateTexture(nil, "BORDER")
 	bottom:SetHeight(1)
 	bottom:SetPoint("BOTTOMLEFT")
 	bottom:SetPoint("BOTTOMRIGHT")
-	bottom:SetColorTexture(0.28, 0.32, 0.38, 1)
+	bottom:SetColorTexture(unpack(t.border))
 
 	local left = frame:CreateTexture(nil, "BORDER")
 	left:SetWidth(1)
 	left:SetPoint("TOPLEFT")
 	left:SetPoint("BOTTOMLEFT")
-	left:SetColorTexture(0.28, 0.32, 0.38, 1)
+	left:SetColorTexture(unpack(t.border))
 
 	local right = frame:CreateTexture(nil, "BORDER")
 	right:SetWidth(1)
 	right:SetPoint("TOPRIGHT")
 	right:SetPoint("BOTTOMRIGHT")
-	right:SetColorTexture(0.28, 0.32, 0.38, 1)
+	right:SetColorTexture(unpack(t.border))
 
 	local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	title:SetPoint("TOPLEFT", 12, -10)
 	title:SetText(titleText)
-	title:SetTextColor(0.30, 0.78, 1.00)
+	title:SetTextColor(unpack(t.titleColor))
 	frame._title = title
+	frame._borders = { top, bottom, left, right }
+	ns:ApplyClassicBackdrop(frame, "dialog", t.bg, t.border)
 
 	return frame
 end
 
 local function CreateDialogButton(parent, text, width, height, onClick)
+	local t = ns:GetTheme()
 	local btn = CreateFrame("Button", nil, parent)
 	btn:SetSize(width, height)
 
 	local bg = btn:CreateTexture(nil, "BACKGROUND")
 	bg:SetAllPoints()
-	bg:SetColorTexture(0.15, 0.17, 0.21, 1)
+	bg:SetColorTexture(unpack(t.buttonBg))
+	btn._bg = bg
 
 	local hl = btn:CreateTexture(nil, "HIGHLIGHT")
 	hl:SetAllPoints()
-	hl:SetColorTexture(0.25, 0.55, 0.85, 0.25)
+	hl:SetColorTexture(unpack(t.buttonHighlight))
+	btn._hl = hl
 
 	local label = btn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 	label:SetPoint("CENTER")
 	label:SetText(text)
-	label:SetTextColor(0.92, 0.94, 0.98)
+	label:SetTextColor(unpack(t.textColor))
+	btn._label = label
 
+	ns:ApplyClassicButtonStyle(btn, t.buttonBg, t.buttonBorder, t.buttonHighlight, t.textColor)
 	btn:SetScript("OnClick", onClick)
 	return btn
 end
@@ -359,10 +368,39 @@ function mod:OnEnable()
 	end
 
 	if type(SetItemRef) == "function" then
-		hooksecurefunc("SetItemRef", function(link)
-			if not ns:IsSecret(link) and type(link) == "string" and link:sub(1, 10) == "mychaturl:" then
+		hooksecurefunc("SetItemRef", function(link, _, button)
+			if ns:IsSecret(link) or type(link) ~= "string" then
+				return
+			end
+			if link:sub(1, 10) == "mychaturl:" then
 				local url = link:sub(11)
 				ShowURLPopup(url)
+				return
+			end
+			if ns.db and ns.db.linksAndCopy and ns.db.linksAndCopy.leftClickInvite then
+				local noMods = not (IsShiftKeyDown and IsShiftKeyDown()) and not (IsControlKeyDown and IsControlKeyDown()) and not (IsAltKeyDown and IsAltKeyDown())
+				if button == "LeftButton" and noMods then
+					local playerName = link:match("^player:([^:]+)")
+					if playerName and playerName ~= "" then
+						local myName = UnitName and UnitName("player")
+						local shortTarget = playerName:match("^([^%-]+)") or playerName
+						if shortTarget ~= myName then
+							if C_PartyInfo and C_PartyInfo.InviteUnit then
+								pcall(C_PartyInfo.InviteUnit, playerName)
+							elseif InviteUnit then
+								pcall(InviteUnit, playerName)
+							end
+							local activeEdit = ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow()
+							if activeEdit then
+								activeEdit:SetText("")
+								activeEdit:ClearFocus()
+								activeEdit:Hide()
+							elseif ChatEdit_DeactivateChat and DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.editBox then
+								pcall(ChatEdit_DeactivateChat, DEFAULT_CHAT_FRAME.editBox)
+							end
+						end
+					end
+				end
 			end
 		end)
 	end

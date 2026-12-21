@@ -77,22 +77,40 @@ local function ApplyStyle(frame, bgR, bgG, bgB, bgA, borderR, borderG, borderB, 
 	right:SetPoint("BOTTOMRIGHT")
 	right:SetColorTexture(br, bgr, bb, ba)
 
+	frame._borders = { top, bottom, left, right }
 	return frame
+end
+
+local function SetFrameColors(frame, bgCol, borderCol)
+	if not frame then
+		return
+	end
+	if frame._bg and bgCol then
+		frame._bg:SetColorTexture(unpack(bgCol))
+	end
+	if frame._borders and borderCol then
+		for _, edge in ipairs(frame._borders) do
+			edge:SetColorTexture(unpack(borderCol))
+		end
+	end
 end
 
 local function CreateBtn(parent, text, width, height, onClick)
 	local btn = CreateFrame("Button", nil, parent)
 	btn:SetSize(width or 80, height or 22)
-	ApplyStyle(btn, 0.15, 0.17, 0.22, 1, 0.30, 0.34, 0.42, 1)
+	local theme = ns:GetTheme()
+	ApplyStyle(btn, theme.buttonBg[1], theme.buttonBg[2], theme.buttonBg[3], theme.buttonBg[4], theme.buttonBorder[1], theme.buttonBorder[2], theme.buttonBorder[3], theme.buttonBorder[4])
 
 	local hl = btn:CreateTexture(nil, "HIGHLIGHT")
 	hl:SetAllPoints()
-	hl:SetColorTexture(0.30, 0.60, 0.92, 0.22)
+	hl:SetColorTexture(unpack(theme.buttonHighlight))
+	btn._hl = hl
 
 	local label = btn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 	label:SetPoint("CENTER")
 	label:SetText(text)
-	label:SetTextColor(0.92, 0.95, 0.98)
+	label:SetTextColor(unpack(theme.textColor))
+	btn._label = label
 	btn._label = label
 
 	btn:SetScript("OnClick", function()
@@ -314,11 +332,12 @@ local function RefreshSidebar()
 			row:SetPoint("TOPLEFT", 2, y)
 			y = y - 52
 
+			local theme = ns:GetTheme()
 			local isSelected = (key == activeThreadKey)
 			if isSelected then
-				row._bg:SetColorTexture(0.16, 0.22, 0.30, 1)
+				row._bg:SetColorTexture(unpack(theme.selectedRow))
 			else
-				row._bg:SetColorTexture(0.09, 0.10, 0.13, 0.9)
+				row._bg:SetColorTexture(unpack(theme.idleRow))
 			end
 
 			local ar, ag, ab = GetAvatarColor(t)
@@ -374,6 +393,26 @@ local function RefreshSidebar()
 	end
 end
 
+local function InviteThreadPlayer(t)
+	if not t then
+		return
+	end
+	if t.isBNet then
+		if t.bnetID and C_BattleNet and C_BattleNet.GetAccountInfoByID and BNInviteFriend then
+			local ok, acc = pcall(C_BattleNet.GetAccountInfoByID, t.bnetID)
+			if ok and acc and acc.gameAccountInfo and acc.gameAccountInfo.gameAccountID then
+				pcall(BNInviteFriend, acc.gameAccountInfo.gameAccountID)
+			end
+		end
+	else
+		if C_PartyInfo and C_PartyInfo.InviteUnit then
+			pcall(C_PartyInfo.InviteUnit, t.name)
+		elseif InviteUnit then
+			pcall(InviteUnit, t.name)
+		end
+	end
+end
+
 local function RefreshThreadView()
 	if not threadContent then
 		return
@@ -401,7 +440,7 @@ local function RefreshThreadView()
 	local titleName = hex and ("|cff" .. hex .. t.name .. "|r") or t.name
 	if t.isBNet then
 		headerTitle:SetText(titleName .. "  |cff66ccff(Battle.net)|r")
-		inviteBtn:Hide()
+		inviteBtn:SetShown(t.bnetID ~= nil)
 	else
 		headerTitle:SetText(titleName)
 		inviteBtn:Show()
@@ -457,15 +496,18 @@ local function RefreshThreadView()
 		bubble._stamp:ClearAllPoints()
 		bubble._stamp:SetText(FormatTimeShort(msg.time))
 
+		local theme = ns:GetTheme()
 		if msg.outgoing then
 			bubble:SetPoint("TOPRIGHT", -12, y)
-			bubble._bg:SetColorTexture(0.14, 0.34, 0.54, 1)
-			bubble._txt:SetTextColor(0.96, 0.98, 1.00)
+			ns:ApplyClassicBackdrop(bubble, "tooltip", theme.outgoingBubble, theme.border)
+			bubble._txt:SetTextColor(unpack(theme.textColor))
+			bubble._stamp:SetTextColor(unpack(theme.mutedText))
 			bubble._stamp:SetPoint("TOPRIGHT", bubble, "BOTTOMRIGHT", -2, -2)
 		else
 			bubble:SetPoint("TOPLEFT", 10, y)
-			bubble._bg:SetColorTexture(0.15, 0.17, 0.21, 1)
-			bubble._txt:SetTextColor(0.90, 0.93, 0.97)
+			ns:ApplyClassicBackdrop(bubble, "tooltip", theme.incomingBubble, theme.border)
+			bubble._txt:SetTextColor(unpack(theme.textColor))
+			bubble._stamp:SetTextColor(unpack(theme.mutedText))
 			bubble._stamp:SetPoint("TOPLEFT", bubble, "BOTTOMLEFT", 2, -2)
 		end
 
@@ -493,7 +535,39 @@ local function RefreshThreadView()
 	end
 end
 
+local function ApplyTheme()
+	local theme = ns:GetTheme()
+	if badgeFrame then
+		ns:ApplyClassicBackdrop(badgeFrame, "tooltip", nil, theme.border)
+		if badgeFrame._hl then
+			badgeFrame._hl:SetColorTexture(unpack(theme.buttonHighlight))
+		end
+	end
+	if not mainFrame then
+		return
+	end
+	ns:ApplyClassicBackdrop(mainFrame, "dialog", theme.bg, theme.border)
+	ns:ApplyClassicBackdrop(mainFrame._sidebar, "tooltip", theme.sidebarBg, theme.border)
+	ns:ApplyClassicBackdrop(mainFrame._header, "tooltip", theme.headerBg, theme.border)
+	ns:ApplyClassicBackdrop(mainFrame._inputBar, "tooltip", theme.footerBg, theme.border)
+	ns:ApplyClassicBackdrop(replyBox, "tooltip", theme.inputBg, theme.border)
+	if mainFrame._brand then
+		mainFrame._brand:SetTextColor(unpack(theme.titleColor))
+	end
+	if emptyStateText then
+		emptyStateText:SetTextColor(unpack(theme.mutedText))
+	end
+	local btns = mainFrame._themeButtons
+	if btns then
+		for _, btn in ipairs(btns) do
+			local bgCol = btn._isPrimary and theme.primaryBtnBg or theme.buttonBg
+			ns:ApplyClassicButtonStyle(btn, bgCol, theme.buttonBorder, theme.buttonHighlight, theme.textColor)
+		end
+	end
+end
+
 function mod:RefreshUI()
+	ApplyTheme()
 	UpdateBadge()
 	if mainFrame and mainFrame:IsShown() then
 		RefreshSidebar()
@@ -659,11 +733,13 @@ local function CreateMainWindow()
 	sidebar:SetPoint("TOPLEFT", 0, 0)
 	sidebar:SetPoint("BOTTOMLEFT", 0, 0)
 	ApplyStyle(sidebar, 0.08, 0.09, 0.12, 1, 0.22, 0.25, 0.30, 1)
+	mainFrame._sidebar = sidebar
 
 	local brand = sidebar:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	brand:SetPoint("TOPLEFT", 12, -12)
 	brand:SetText("WoW DMs")
 	brand:SetTextColor(0.30, 0.78, 1.00)
+	mainFrame._brand = brand
 
 	local function CollectPlayerSuggestions()
 		local seen = {}
@@ -934,7 +1010,7 @@ local function CreateMainWindow()
 
 	local startBtn = CreateBtn(sidebar, "+ Start chat", 181, 28, OpenStartDMPicker)
 	startBtn:SetPoint("TOPLEFT", 12, -36)
-	startBtn._bg:SetColorTexture(0.16, 0.34, 0.56, 1)
+	startBtn._isPrimary = true
 
 	local ok1, sScroll = pcall(CreateFrame, "ScrollFrame", "MyChatWhisperSidebarScroll", sidebar, "ScrollFrameTemplate")
 	if not ok1 or not sScroll then
@@ -959,11 +1035,7 @@ local function CreateMainWindow()
 	header:SetPoint("TOPLEFT")
 	header:SetPoint("TOPRIGHT")
 	ApplyStyle(header, 0.10, 0.12, 0.15, 1, 0.22, 0.25, 0.30, 1)
-
-	headerTitle = header:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-	headerTitle:SetPoint("LEFT", 12, 0)
-	headerTitle:SetText("WoW DMs")
-	headerTitle:SetTextColor(0.95, 0.96, 0.98)
+	mainFrame._header = header
 
 	local closeBtn = CreateBtn(header, "X", 22, 22, function()
 		mainFrame:Hide()
@@ -979,13 +1051,41 @@ local function CreateMainWindow()
 	minBtn:SetPoint("RIGHT", closeBtn, "LEFT", -4, 0)
 
 	inviteBtn = CreateBtn(header, "Invite", 54, 22, function()
-		local t = activeThreadKey and threads[activeThreadKey]
-		if t and not t.isBNet and InviteUnit then
-			pcall(InviteUnit, t.name)
-		end
+		InviteThreadPlayer(activeThreadKey and threads[activeThreadKey])
 	end)
 	inviteBtn:SetPoint("RIGHT", minBtn, "LEFT", -6, 0)
 	inviteBtn:Hide()
+
+	local headerTitleBtn = CreateFrame("Button", nil, header)
+	headerTitleBtn:SetPoint("LEFT", 8, 0)
+	headerTitleBtn:SetPoint("RIGHT", inviteBtn, "LEFT", -6, 0)
+	headerTitleBtn:SetHeight(32)
+	local headerHL = headerTitleBtn:CreateTexture(nil, "HIGHLIGHT")
+	headerHL:SetAllPoints()
+	headerHL:SetColorTexture(1, 1, 1, 0.06)
+
+	headerTitle = headerTitleBtn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	headerTitle:SetPoint("LEFT", 4, 0)
+	headerTitle:SetPoint("RIGHT", -4, 0)
+	headerTitle:SetJustifyH("LEFT")
+	headerTitle:SetWordWrap(false)
+	headerTitle:SetText("WoW DMs")
+	headerTitle:SetTextColor(0.95, 0.96, 0.98)
+
+	headerTitleBtn:SetScript("OnClick", function()
+		InviteThreadPlayer(activeThreadKey and threads[activeThreadKey])
+	end)
+	headerTitleBtn:SetScript("OnEnter", function(self)
+		local t = activeThreadKey and threads[activeThreadKey]
+		if t then
+			GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
+			GameTooltip:SetText("Click to invite " .. t.shortName .. " to group", 1, 1, 1)
+			GameTooltip:Show()
+		end
+	end)
+	headerTitleBtn:SetScript("OnLeave", function()
+		GameTooltip:Hide()
+	end)
 
 	-- Bottom Input Bar
 	local inputBar = CreateFrame("Frame", nil, rightPane)
@@ -993,10 +1093,12 @@ local function CreateMainWindow()
 	inputBar:SetPoint("BOTTOMLEFT")
 	inputBar:SetPoint("BOTTOMRIGHT")
 	ApplyStyle(inputBar, 0.09, 0.10, 0.13, 1, 0.22, 0.25, 0.30, 1)
+	mainFrame._inputBar = inputBar
 
 	local sendBtn = CreateBtn(inputBar, "Send", 56, 26, SendCurrentReply)
 	sendBtn:SetPoint("RIGHT", -18, 0)
-	sendBtn._bg:SetColorTexture(0.16, 0.38, 0.62, 1)
+	sendBtn._isPrimary = true
+	mainFrame._themeButtons = { startBtn, sendBtn, closeBtn, minBtn, inviteBtn }
 
 	replyBox = CreateFrame("EditBox", "MyChatWhisperReplyBox", inputBar)
 	replyBox:SetHeight(26)

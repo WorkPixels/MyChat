@@ -13,6 +13,193 @@ ns.FONT_OPTIONS = {
 	{ value = "Fonts\\SKURRI.TTF", label = "Skurri" },
 }
 
+ns.THEMES = {
+	modern = {
+		bg = { 0.07, 0.08, 0.10, 0.96 },
+		sidebarBg = { 0.08, 0.09, 0.12, 1.00 },
+		contentBg = { 0.09, 0.10, 0.13, 1.00 },
+		headerBg = { 0.10, 0.12, 0.15, 1.00 },
+		footerBg = { 0.10, 0.11, 0.14, 1.00 },
+		border = { 0.25, 0.28, 0.34, 1.00 },
+		accent = { 0.30, 0.78, 1.00, 1.00 },
+		titleColor = { 0.30, 0.78, 1.00 },
+		buttonBg = { 0.15, 0.17, 0.21, 1.00 },
+		buttonBorder = { 0.30, 0.34, 0.40, 1.00 },
+		buttonHighlight = { 0.25, 0.55, 0.85, 0.22 },
+		primaryBtnBg = { 0.16, 0.36, 0.58, 1.00 },
+		textColor = { 0.92, 0.94, 0.98 },
+		mutedText = { 0.55, 0.60, 0.68 },
+		inputBg = { 0.05, 0.06, 0.08, 1.00 },
+		incomingBubble = { 0.15, 0.17, 0.21, 1.00 },
+		outgoingBubble = { 0.14, 0.34, 0.54, 1.00 },
+		selectedRow = { 0.16, 0.22, 0.30, 1.00 },
+		idleRow = { 0.09, 0.10, 0.13, 0.90 },
+	},
+	classic = {
+		bg = { 0.10, 0.07, 0.04, 0.96 },
+		sidebarBg = { 0.13, 0.09, 0.06, 1.00 },
+		contentBg = { 0.11, 0.08, 0.05, 1.00 },
+		headerBg = { 0.18, 0.12, 0.07, 1.00 },
+		footerBg = { 0.16, 0.11, 0.06, 1.00 },
+		border = { 0.68, 0.52, 0.22, 1.00 },
+		accent = { 1.00, 0.82, 0.00, 1.00 },
+		titleColor = { 1.00, 0.82, 0.00 },
+		buttonBg = { 0.42, 0.08, 0.08, 1.00 },
+		buttonBorder = { 0.78, 0.62, 0.26, 1.00 },
+		buttonHighlight = { 1.00, 0.82, 0.00, 0.20 },
+		primaryBtnBg = { 0.52, 0.10, 0.10, 1.00 },
+		textColor = { 0.96, 0.90, 0.78 },
+		mutedText = { 0.72, 0.64, 0.50 },
+		inputBg = { 0.06, 0.04, 0.02, 1.00 },
+		incomingBubble = { 0.18, 0.13, 0.09, 1.00 },
+		outgoingBubble = { 0.14, 0.24, 0.42, 1.00 },
+		selectedRow = { 0.26, 0.18, 0.10, 1.00 },
+		idleRow = { 0.12, 0.09, 0.06, 0.90 },
+	},
+}
+
+function ns:GetTheme()
+	local key = self.db and self.db.appearance and self.db.appearance.theme
+	return ns.THEMES[key] or ns.THEMES.modern
+end
+
+function ns:IsClassicTheme()
+	return self.db and self.db.appearance and self.db.appearance.theme == "classic"
+end
+
+function ns:ApplyClassicBackdrop(frame, kind, bgCol, borderCol)
+	if not frame then
+		return
+	end
+	if not frame.SetBackdrop and BackdropTemplateMixin and Mixin then
+		pcall(Mixin, frame, BackdropTemplateMixin)
+	end
+
+	local classic = self:IsClassicTheme() and type(frame.SetBackdrop) == "function"
+	if classic then
+		if frame._bg then
+			frame._bg:Hide()
+		end
+		if frame._borders then
+			for _, edge in ipairs(frame._borders) do
+				edge:Hide()
+			end
+		end
+
+		if kind == "dialog" then
+			frame:SetBackdrop({
+				bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
+				edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+				tile = true,
+				tileSize = 32,
+				edgeSize = 24,
+				insets = { left = 6, right = 6, top = 6, bottom = 6 },
+			})
+			frame:SetBackdropColor(1, 1, 1, 0.96)
+			frame:SetBackdropBorderColor(1, 1, 1, 1)
+		else
+			frame:SetBackdrop({
+				bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+				edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+				tile = true,
+				tileSize = 16,
+				edgeSize = 12,
+				insets = { left = 3, right = 3, top = 3, bottom = 3 },
+			})
+			if bgCol then
+				frame:SetBackdropColor(bgCol[1], bgCol[2], bgCol[3], bgCol[4] or 0.92)
+			else
+				frame:SetBackdropColor(0.06, 0.06, 0.08, 0.92)
+			end
+			frame:SetBackdropBorderColor(0.85, 0.72, 0.42, 1)
+		end
+	else
+		if type(frame.SetBackdrop) == "function" then
+			frame:SetBackdrop(nil)
+		end
+		if frame._bg then
+			frame._bg:Show()
+			if bgCol then
+				frame._bg:SetColorTexture(unpack(bgCol))
+			end
+		end
+		if frame._borders then
+			for _, edge in ipairs(frame._borders) do
+				edge:Show()
+				if borderCol then
+					edge:SetColorTexture(unpack(borderCol))
+				end
+			end
+		end
+	end
+end
+
+function ns:ApplyClassicButtonStyle(btn, bgCol, borderCol, hlCol, textCol)
+	if not btn then
+		return
+	end
+	if not btn._classicTex then
+		local tex = btn:CreateTexture(nil, "BACKGROUND")
+		tex:SetAllPoints()
+		tex:SetTexture("Interface\\Buttons\\UI-Panel-Button-Up")
+		tex:SetTexCoord(0, 0.625, 0, 0.6875)
+		btn._classicTex = tex
+
+		local chl = btn:CreateTexture(nil, "HIGHLIGHT")
+		chl:SetAllPoints()
+		chl:SetTexture("Interface\\Buttons\\UI-Panel-Button-Highlight")
+		chl:SetTexCoord(0, 0.625, 0, 0.6875)
+		chl:SetBlendMode("ADD")
+		btn._classicHL = chl
+	end
+
+	local classic = self:IsClassicTheme()
+	if classic then
+		if btn._bg then
+			btn._bg:Hide()
+		end
+		if btn._borders then
+			for _, edge in ipairs(btn._borders) do
+				edge:Hide()
+			end
+		end
+		if btn._hl then
+			btn._hl:Hide()
+		end
+		btn._classicTex:Show()
+		btn._classicHL:Show()
+		if btn._label then
+			btn._label:SetTextColor(1.00, 0.82, 0.00)
+		end
+	else
+		btn._classicTex:Hide()
+		btn._classicHL:Hide()
+		if btn._bg then
+			btn._bg:Show()
+			if bgCol then
+				btn._bg:SetColorTexture(unpack(bgCol))
+			end
+		end
+		if btn._borders then
+			for _, edge in ipairs(btn._borders) do
+				edge:Show()
+				if borderCol then
+					edge:SetColorTexture(unpack(borderCol))
+				end
+			end
+		end
+		if btn._hl then
+			btn._hl:Show()
+			if hlCol then
+				btn._hl:SetColorTexture(unpack(hlCol))
+			end
+		end
+		if btn._label and textCol then
+			btn._label:SetTextColor(unpack(textCol))
+		end
+	end
+end
+
 ns.DEFAULTS = {
 	formatting = {
 		timestamps = true,
@@ -39,8 +226,10 @@ ns.DEFAULTS = {
 		clickableURLs = true,
 		urlColor = "66ccff",
 		copyButton = true,
+		leftClickInvite = true,
 	},
 	appearance = {
+		theme = "modern",
 		hideButtons = true,
 		unclampFrames = true,
 		editBoxOnTop = false,

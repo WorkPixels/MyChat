@@ -4,6 +4,7 @@ local mod = ns:RegisterModule("Options", {})
 
 local mainFrame
 local refreshCallbacks = {}
+local themeUpdaters = {}
 local categoryButtons = {}
 local categoryPanels = {}
 local activeCategoryKey = "formatting"
@@ -12,7 +13,28 @@ local function RegisterRefresh(fn)
 	table.insert(refreshCallbacks, fn)
 end
 
+local function RegisterTheme(fn)
+	table.insert(themeUpdaters, fn)
+end
+
+local function SetPanelThemeColors(frame, bgCol, borderCol)
+	if not frame then
+		return
+	end
+	if frame._bg and bgCol then
+		frame._bg:SetColorTexture(unpack(bgCol))
+	end
+	if frame._borders and borderCol then
+		for _, edge in ipairs(frame._borders) do
+			edge:SetColorTexture(unpack(borderCol))
+		end
+	end
+end
+
 local function RefreshUI()
+	for _, fn in ipairs(themeUpdaters) do
+		fn()
+	end
 	for _, fn in ipairs(refreshCallbacks) do
 		fn()
 	end
@@ -89,12 +111,18 @@ local function CreateActionButton(parent, text, width, height, onClick)
 	local hl = btn:CreateTexture(nil, "HIGHLIGHT")
 	hl:SetAllPoints()
 	hl:SetColorTexture(0.25, 0.55, 0.85, 0.20)
+	btn._hl = hl
 
 	local label = btn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 	label:SetPoint("CENTER")
 	label:SetText(text)
 	label:SetTextColor(0.92, 0.94, 0.98)
 	btn._label = label
+
+	RegisterTheme(function()
+		local t = ns:GetTheme()
+		ns:ApplyClassicButtonStyle(btn, t.buttonBg, t.buttonBorder, t.buttonHighlight, t.textColor)
+	end)
 
 	btn:SetScript("OnClick", function()
 		if onClick then
@@ -432,18 +460,20 @@ end
 
 local function SelectCategory(key)
 	activeCategoryKey = key
+	local t = ns:GetTheme()
 	for k, panel in pairs(categoryPanels) do
 		panel:SetShown(k == key)
 	end
 	for k, btn in pairs(categoryButtons) do
 		local selected = (k == key)
+		btn._accent:SetColorTexture(unpack(t.accent))
 		btn._accent:SetShown(selected)
 		if selected then
-			btn._bg:SetColorTexture(0.16, 0.22, 0.30, 1)
-			btn._label:SetTextColor(1, 1, 1)
+			btn._bg:SetColorTexture(unpack(t.selectedRow))
+			btn._label:SetTextColor(unpack(t.titleColor))
 		else
-			btn._bg:SetColorTexture(0.10, 0.11, 0.14, 0.8)
-			btn._label:SetTextColor(0.72, 0.76, 0.82)
+			btn._bg:SetColorTexture(unpack(t.idleRow))
+			btn._label:SetTextColor(unpack(t.mutedText))
 		end
 	end
 end
@@ -1024,6 +1054,15 @@ local function BuildLinksAndCopyPanel(parent)
 	)
 	cbCopy:SetPoint("TOPLEFT", 16, -118)
 
+	local cbInvite = CreateCheckbox(
+		panel,
+		"Left-Click Player Name to Invite",
+		"Left-clicking a player's name in chat invites them to your group (Right-click still opens the menu; Shift+Left-click still does /who).",
+		function() return ns.db.linksAndCopy.leftClickInvite end,
+		function(v) ns.db.linksAndCopy.leftClickInvite = v end
+	)
+	cbInvite:SetPoint("TOPLEFT", 16, -150)
+
 	local badge = CreatePendingBadge(panel, "LinksAndCopy")
 	badge:SetPoint("BOTTOMLEFT", 16, 16)
 
@@ -1107,6 +1146,18 @@ local function BuildAppearancePanel(parent)
 		function(v) ns.db.appearance.font = v end
 	)
 	cycChatFont:SetPoint("TOPLEFT", 16, -268)
+
+	local cycTheme = CreateOptionCycle(
+		panel,
+		"UI Theme",
+		{
+			{ value = "modern", label = "Modern Dark" },
+			{ value = "classic", label = "Classic WoW" },
+		},
+		function() return ns.db.appearance.theme or "modern" end,
+		function(v) ns.db.appearance.theme = v end
+	)
+	cycTheme:SetPoint("TOPLEFT", 16, -302)
 
 	local badge = CreatePendingBadge(panel, "Appearance")
 	badge:SetPoint("BOTTOMLEFT", 16, 16)
@@ -1562,7 +1613,7 @@ local function CreateMainFrame()
 
 	local versionText = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 	versionText:SetPoint("LEFT", title, "RIGHT", 8, -1)
-	versionText:SetText("v0.1.5")
+	versionText:SetText("v0.1.6")
 	versionText:SetTextColor(0.55, 0.60, 0.68)
 
 	local closeBtn = CreateActionButton(header, "X", 24, 22, function()
@@ -1656,6 +1707,17 @@ local function CreateMainFrame()
 	end
 
 	SelectCategory(activeCategoryKey)
+	RegisterTheme(function()
+		local t = ns:GetTheme()
+		ns:ApplyClassicBackdrop(rootBg, "dialog", t.bg, t.border)
+		ns:ApplyClassicBackdrop(header, "tooltip", t.headerBg, t.border)
+		ns:ApplyClassicBackdrop(sidebar, "tooltip", t.sidebarBg, t.border)
+		ns:ApplyClassicBackdrop(content, "tooltip", t.contentBg, t.border)
+		ns:ApplyClassicBackdrop(footer, "tooltip", t.footerBg, t.border)
+		title:SetTextColor(unpack(t.titleColor))
+		versionText:SetTextColor(unpack(t.mutedText))
+		SelectCategory(activeCategoryKey)
+	end)
 	mainFrame:SetScript("OnShow", RefreshUI)
 
 	return mainFrame
