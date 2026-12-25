@@ -1466,15 +1466,15 @@ local function BuildWhispersPanel(parent)
 	panel:SetAllPoints()
 
 	local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-	title:SetPoint("TOPLEFT", 16, -14)
+	title:SetPoint("TOPLEFT", 16, -12)
 	title:SetText("WoW DMs")
 	title:SetTextColor(0.30, 0.78, 1.00)
 
 	local desc = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-	desc:SetPoint("TOPLEFT", 16, -42)
+	desc:SetPoint("TOPLEFT", 16, -36)
 	desc:SetWidth(454)
 	desc:SetJustifyH("LEFT")
-	desc:SetText("Dedicated DM conversation window for incoming and outgoing whispers (/mw).")
+	desc:SetText("Dedicated DM conversation window (/mw). Left-click icon for DMs, Right-click for Config.")
 	desc:SetTextColor(0.75, 0.80, 0.86)
 
 	local cbEnabled = CreateCheckbox(
@@ -1484,7 +1484,7 @@ local function BuildWhispersPanel(parent)
 		function() return ns.db.whisperMessenger.enabled end,
 		function(v) ns.db.whisperMessenger.enabled = v end
 	)
-	cbEnabled:SetPoint("TOPLEFT", 16, -68)
+	cbEnabled:SetPoint("TOPLEFT", 16, -58)
 
 	local cbAutoPopup = CreateCheckbox(
 		panel,
@@ -1493,16 +1493,16 @@ local function BuildWhispersPanel(parent)
 		function() return ns.db.whisperMessenger.autoPopup end,
 		function(v) ns.db.whisperMessenger.autoPopup = v end
 	)
-	cbAutoPopup:SetPoint("TOPLEFT", 16, -100)
+	cbAutoPopup:SetPoint("TOPLEFT", 16, -82)
 
 	local cbCombat = CreateCheckbox(
 		panel,
 		"Suppress popup during combat (show unread badge)",
-		"In combat, show a compact floating 'WoW DMs (N)' badge instead of popping up the full window.",
+		"In combat, show the unread count on the DMs icon instead of popping up the full window.",
 		function() return ns.db.whisperMessenger.suppressInCombat end,
 		function(v) ns.db.whisperMessenger.suppressInCombat = v end
 	)
-	cbCombat:SetPoint("TOPLEFT", 16, -132)
+	cbCombat:SetPoint("TOPLEFT", 16, -106)
 
 	local cbHideDefault = CreateCheckbox(
 		panel,
@@ -1511,16 +1511,16 @@ local function BuildWhispersPanel(parent)
 		function() return ns.db.whisperMessenger.hideFromDefaultChat end,
 		function(v) ns.db.whisperMessenger.hideFromDefaultChat = v end
 	)
-	cbHideDefault:SetPoint("TOPLEFT", 16, -164)
+	cbHideDefault:SetPoint("TOPLEFT", 16, -130)
 
 	local cbBadge = CreateCheckbox(
 		panel,
-		"Show floating WoW DMs button",
-		"Keep the draggable 'WoW DMs' button visible on screen when the window is closed (also shows unread count).",
+		"Show floating DMs icon",
+		"Keep the draggable DMs icon visible on screen when the window is closed.",
 		function() return ns.db.whisperMessenger.showBadge end,
 		function(v) ns.db.whisperMessenger.showBadge = v end
 	)
-	cbBadge:SetPoint("TOPLEFT", 16, -196)
+	cbBadge:SetPoint("TOPLEFT", 16, -154)
 
 	local cbSound = CreateCheckbox(
 		panel,
@@ -1529,16 +1529,16 @@ local function BuildWhispersPanel(parent)
 		function() return ns.db.whisperMessenger.playSound end,
 		function(v) ns.db.whisperMessenger.playSound = v end
 	)
-	cbSound:SetPoint("TOPLEFT", 16, -228)
+	cbSound:SetPoint("TOPLEFT", 16, -178)
 
 	local cbSave = CreateCheckbox(
 		panel,
 		"Save whisper conversations across /reload",
-		"Persist recent whisper threads per character in SavedVariables.",
+		"Persist recent whisper threads across reloads and alts.",
 		function() return ns.db.whisperMessenger.saveHistory end,
 		function(v) ns.db.whisperMessenger.saveHistory = v end
 	)
-	cbSave:SetPoint("TOPLEFT", 16, -260)
+	cbSave:SetPoint("TOPLEFT", 16, -202)
 
 	local slFontSize = CreateSlider(
 		panel,
@@ -1549,7 +1549,18 @@ local function BuildWhispersPanel(parent)
 		function() return ns.db.whisperMessenger.fontSize or 12 end,
 		function(v) ns.db.whisperMessenger.fontSize = v end
 	)
-	slFontSize:SetPoint("TOPLEFT", 16, -296)
+	slFontSize:SetPoint("TOPLEFT", 16, -232)
+
+	local slBadgeSize = CreateSlider(
+		panel,
+		"DMs Icon Size",
+		24,
+		80,
+		2,
+		function() return ns.db.whisperMessenger.badgeSize or 46 end,
+		function(v) ns.db.whisperMessenger.badgeSize = v end
+	)
+	slBadgeSize:SetPoint("TOPLEFT", 16, -282)
 
 	local cycDMFont = CreateOptionCycle(
 		panel,
@@ -1558,21 +1569,21 @@ local function BuildWhispersPanel(parent)
 		function() return ns.db.whisperMessenger.font end,
 		function(v) ns.db.whisperMessenger.font = v end
 	)
-	cycDMFont:SetPoint("TOPLEFT", 16, -348)
+	cycDMFont:SetPoint("TOPLEFT", 16, -334)
 
 	local openBtn = CreateActionButton(panel, "Open WoW DMs", 160, 26, function()
 		if ns.modules.WhisperMessenger and ns.modules.WhisperMessenger.Open then
 			ns.modules.WhisperMessenger:Open()
 		end
 	end)
-	openBtn:SetPoint("TOPLEFT", 16, -384)
+	openBtn:SetPoint("TOPLEFT", 16, -372)
 
 	local clearBtn = CreateActionButton(panel, "Clear DM History", 160, 26, function()
 		if ns.modules.WhisperMessenger and ns.modules.WhisperMessenger.ClearHistory then
 			ns.modules.WhisperMessenger:ClearHistory()
 		end
 	end)
-	clearBtn:SetPoint("TOPLEFT", 188, -384)
+	clearBtn:SetPoint("TOPLEFT", 188, -372)
 
 	return panel
 end
@@ -1613,7 +1624,7 @@ local function CreateMainFrame()
 
 	local versionText = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 	versionText:SetPoint("LEFT", title, "RIGHT", 8, -1)
-	versionText:SetText("v0.1.6")
+	versionText:SetText("v0.1.7")
 	versionText:SetTextColor(0.55, 0.60, 0.68)
 
 	local closeBtn = CreateActionButton(header, "X", 24, 22, function()

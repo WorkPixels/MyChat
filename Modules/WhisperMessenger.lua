@@ -16,6 +16,7 @@ local threadOrder = {}
 local activeThreadKey = nil
 
 local mainFrame
+local SaveThreads
 local badgeFrame
 local sidebarScroll
 local sidebarContent
@@ -129,6 +130,110 @@ local function StripRealm(name)
 	return name:match("^([^%-]+)") or name
 end
 
+local function IsKString(name)
+	return type(name) == "string" and name:find("|K", 1, true) ~= nil
+end
+
+local function GetBNetDisplayName(acc, fallbackID)
+	if type(acc) == "table" then
+		if acc.battleTag and acc.battleTag ~= "" and not IsKString(acc.battleTag) then
+			return acc.battleTag:match("^([^#]+)") or acc.battleTag
+		end
+		if acc.gameAccountInfo and acc.gameAccountInfo.characterName and acc.gameAccountInfo.characterName ~= "" and not IsKString(acc.gameAccountInfo.characterName) then
+			return acc.gameAccountInfo.characterName
+		end
+		if acc.accountName and acc.accountName ~= "" and not IsKString(acc.accountName) then
+			return acc.accountName
+		end
+	end
+	if fallbackID then
+		return "BNet #" .. tostring(fallbackID)
+	end
+	return "BNet Friend"
+end
+
+local function FindBNetIDByBattleTag(battleTag)
+	if not battleTag or battleTag == "" or not BNGetNumFriends then
+		return nil
+	end
+	local target = string.lower(battleTag)
+	local ok, numBN = pcall(BNGetNumFriends)
+	if not ok or not numBN then
+		return nil
+	end
+	for i = 1, numBN do
+		if C_BattleNet and C_BattleNet.GetFriendAccountInfo then
+			local acc = C_BattleNet.GetFriendAccountInfo(i)
+			if acc and acc.battleTag and string.lower(acc.battleTag) == target and acc.bnetAccountID then
+				return acc.bnetAccountID
+			end
+		elseif BNGetFriendInfo then
+			local bnetID, _, bTag = BNGetFriendInfo(i)
+			if bTag and string.lower(bTag) == target and bnetID then
+				return bnetID
+			end
+		end
+	end
+	return nil
+end
+
+local function NormalizeThreadKey(rawName, isBNet, bnetID)
+	local name = tostring(rawName or ""):match("^%s*(.-)%s*$")
+	if isBNet then
+		local display = (not IsKString(name) and name ~= "") and name or nil
+		local battleTag = nil
+		local stableId = nil
+		if bnetID and C_BattleNet and C_BattleNet.GetAccountInfoByID then
+			local ok, acc = pcall(C_BattleNet.GetAccountInfoByID, bnetID)
+			if ok and acc then
+				display = GetBNetDisplayName(acc, bnetID)
+				if acc.battleTag and acc.battleTag ~= "" then
+					battleTag = acc.battleTag
+					stableId = string.lower(acc.battleTag)
+				end
+			end
+		elseif bnetID and BNGetFriendInfoByID then
+			local ok, _, accName, bTag, _, charName = pcall(BNGetFriendInfoByID, bnetID)
+			if ok then
+				if bTag and bTag ~= "" and not IsKString(bTag) then
+					battleTag = bTag
+					stableId = string.lower(bTag)
+					display = bTag:match("^([^#]+)") or bTag
+				elseif charName and charName ~= "" and not IsKString(charName) then
+					display = charName
+				elseif accName and accName ~= "" and not IsKString(accName) then
+					display = accName
+				end
+			end
+		end
+		if not display then
+			display = bnetID and ("BNet #" .. tostring(bnetID)) or "BNet Friend"
+		end
+		if not stableId then
+			if not IsKString(display) and display ~= "" then
+				stableId = string.lower(display)
+			elseif bnetID then
+				stableId = tostring(bnetID)
+			else
+				stableId = string.lower(name)
+			end
+		end
+		return "BN:" .. stableId, display, battleTag
+	end
+
+	local short, realm = name:match("^([^%-]+)%-(.+)$")
+	if not short then
+		return string.lower(name), name, nil
+	end
+
+	local myRealm = (GetNormalizedRealmName and GetNormalizedRealmName()) or (GetRealmName and GetRealmName() or ""):gsub("[%s%-]", "")
+	local normRealm = realm:gsub("[%s%-]", "")
+	if myRealm ~= "" and string.lower(normRealm) == string.lower(myRealm) then
+		return string.lower(short), name, nil
+	end
+	return string.lower(short .. "-" .. normRealm), name, nil
+end
+
 local function GetAvatarColor(thread)
 	if thread and thread.classFile and RAID_CLASS_COLORS and RAID_CLASS_COLORS[thread.classFile] then
 		local c = RAID_CLASS_COLORS[thread.classFile]
@@ -190,29 +295,37 @@ local function UpdateBadge()
 		return
 	end
 
+	local sz = cfg.badgeSize or 46
+	badgeFrame:SetSize(sz, sz)
+
 	local isOpen = mainFrame and mainFrame:IsShown()
 	local unread = GetTotalUnread()
+	if badgeFrame._unreadPill then
+		if unread > 0 then
+			badgeFrame._unreadTxt:SetText(unread > 9 and "9+" or tostring(unread))
+			badgeFrame._unreadPill:Show()
+		else
+			badgeFrame._unreadPill:Hide()
+		end
+	end
+
 	if unread > 0 then
-		badgeFrame._label:SetText("WoW DMs (" .. unread .. ")")
-		badgeFrame._label:SetTextColor(0.45, 0.90, 1.00)
-		badgeFrame._bg:SetColorTexture(0.12, 0.24, 0.36, 0.98)
 		badgeFrame:SetShown(not isOpen)
 	else
-		badgeFrame._label:SetText("WoW DMs")
-		badgeFrame._label:SetTextColor(0.85, 0.88, 0.94)
-		badgeFrame._bg:SetColorTexture(0.10, 0.12, 0.16, 0.92)
 		badgeFrame:SetShown((not isOpen) and (cfg.showBadge or badgeFrame._pinnedVisible))
 	end
 end
 
-local function EnsureThread(key, displayName, isBNet, bnetID, classFile)
+local function EnsureThread(key, displayName, isBNet, bnetID, classFile, battleTag)
 	if not threads[key] then
+		local cleanName = (not IsKString(displayName) and displayName ~= "") and displayName or (battleTag and (battleTag:match("^([^#]+)") or battleTag)) or "Player"
 		threads[key] = {
 			key = key,
-			name = displayName,
-			shortName = StripRealm(displayName),
+			name = cleanName,
+			shortName = StripRealm(cleanName),
 			isBNet = isBNet and true or false,
 			bnetID = bnetID,
+			battleTag = battleTag,
 			classFile = classFile,
 			unread = 0,
 			lastTime = time(),
@@ -225,12 +338,17 @@ local function EnsureThread(key, displayName, isBNet, bnetID, classFile)
 		if bnetID then
 			t.bnetID = bnetID
 		end
+		if battleTag and battleTag ~= "" then
+			t.battleTag = battleTag
+		end
 		if classFile and not t.classFile then
 			t.classFile = classFile
 		end
-		if displayName and displayName ~= "" then
-			t.name = displayName
-			t.shortName = StripRealm(displayName)
+		if displayName and displayName ~= "" and not IsKString(displayName) then
+			if IsKString(t.name) or not t.name or t.name == "" or (not t.name:find("-", 1, true) and displayName:find("-", 1, true)) then
+				t.name = displayName
+				t.shortName = StripRealm(displayName)
+			end
 		end
 	end
 	return threads[key]
@@ -398,6 +516,9 @@ local function InviteThreadPlayer(t)
 		return
 	end
 	if t.isBNet then
+		if not t.bnetID and t.battleTag then
+			t.bnetID = FindBNetIDByBattleTag(t.battleTag)
+		end
 		if t.bnetID and C_BattleNet and C_BattleNet.GetAccountInfoByID and BNInviteFriend then
 			local ok, acc = pcall(C_BattleNet.GetAccountInfoByID, t.bnetID)
 			if ok and acc and acc.gameAccountInfo and acc.gameAccountInfo.gameAccountID then
@@ -537,12 +658,6 @@ end
 
 local function ApplyTheme()
 	local theme = ns:GetTheme()
-	if badgeFrame then
-		ns:ApplyClassicBackdrop(badgeFrame, "tooltip", nil, theme.border)
-		if badgeFrame._hl then
-			badgeFrame._hl:SetColorTexture(unpack(theme.buttonHighlight))
-		end
-	end
 	if not mainFrame then
 		return
 	end
@@ -586,6 +701,9 @@ function mod:DeleteThread(key)
 	if activeThreadKey == key then
 		activeThreadKey = threadOrder[1]
 	end
+	if SaveThreads then
+		SaveThreads()
+	end
 	self:RefreshUI()
 end
 
@@ -594,8 +712,8 @@ function mod:StartWhisper(rawName, isBNet, bnetID, classFile)
 	if name == "" then
 		return
 	end
-	local key = isBNet and ("BN:" .. name) or name
-	local t = EnsureThread(key, name, isBNet, bnetID, classFile)
+	local key, display, battleTag = NormalizeThreadKey(name, isBNet, bnetID)
+	local t = EnsureThread(key, display, isBNet, bnetID, classFile, battleTag)
 	t.lastTime = time()
 	SortThreads()
 	activeThreadKey = t.key
@@ -618,8 +736,15 @@ local function SendCurrentReply()
 		return
 	end
 
-	if t.isBNet and t.bnetID and BNSendWhisper then
-		pcall(BNSendWhisper, t.bnetID, msg)
+	if t.isBNet then
+		if not t.bnetID and t.battleTag then
+			t.bnetID = FindBNetIDByBattleTag(t.battleTag)
+		end
+		if t.bnetID and BNSendWhisper then
+			pcall(BNSendWhisper, t.bnetID, msg)
+		else
+			ns:Print("Cannot send Battle.net whisper right now (friend offline or ID unavailable).")
+		end
 	elseif SendChatMessage then
 		pcall(SendChatMessage, msg, "WHISPER", nil, t.name)
 	end
@@ -633,12 +758,14 @@ local function CreateBadgeFrame()
 		return badgeFrame
 	end
 
+	local initSize = (ns.db and ns.db.whisperMessenger and ns.db.whisperMessenger.badgeSize) or 46
 	badgeFrame = CreateFrame("Button", "MyChatWhisperBadge", UIParent)
-	badgeFrame:SetSize(116, 26)
+	badgeFrame:SetSize(initSize, initSize)
 	badgeFrame:SetFrameStrata("HIGH")
 	badgeFrame:SetMovable(true)
 	badgeFrame:EnableMouse(true)
 	badgeFrame:SetClampedToScreen(true)
+	badgeFrame:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	badgeFrame:RegisterForDrag("LeftButton")
 	badgeFrame:SetScript("OnDragStart", badgeFrame.StartMoving)
 	badgeFrame:SetScript("OnDragStop", function(self)
@@ -656,26 +783,62 @@ local function CreateBadgeFrame()
 		badgeFrame:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 20, 290)
 	end
 
-	ApplyStyle(badgeFrame, 0.10, 0.12, 0.16, 0.94, 0.30, 0.65, 0.90, 1)
+	local icon = badgeFrame:CreateTexture(nil, "ARTWORK")
+	icon:SetAllPoints()
+	icon:SetTexture("Interface\\AddOns\\MyChat\\Media\\DMsIcon.tga")
+	badgeFrame._icon = icon
 
 	local hl = badgeFrame:CreateTexture(nil, "HIGHLIGHT")
 	hl:SetAllPoints()
-	hl:SetColorTexture(0.30, 0.78, 1.00, 0.18)
+	hl:SetTexture("Interface\\AddOns\\MyChat\\Media\\DMsIcon.tga")
+	hl:SetBlendMode("ADD")
+	hl:SetAlpha(0.25)
 
-	local lbl = badgeFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-	lbl:SetPoint("CENTER")
-	lbl:SetText("WoW DMs")
-	badgeFrame._label = lbl
+	local unreadPill = CreateFrame("Frame", nil, badgeFrame)
+	unreadPill:SetSize(18, 16)
+	unreadPill:SetPoint("TOPRIGHT", 2, 2)
+	unreadPill:SetFrameLevel(badgeFrame:GetFrameLevel() + 2)
+	local pillBg = unreadPill:CreateTexture(nil, "BACKGROUND")
+	pillBg:SetAllPoints()
+	pillBg:SetColorTexture(0.85, 0.16, 0.16, 1)
+	local pillTxt = unreadPill:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	pillTxt:SetPoint("CENTER", 0, 0)
+	pillTxt:SetTextColor(1, 1, 1)
+	unreadPill:Hide()
+	badgeFrame._unreadPill = unreadPill
+	badgeFrame._unreadTxt = pillTxt
 
-	badgeFrame:SetScript("OnClick", function()
-		badgeFrame._pinnedVisible = false
-		for _, key in ipairs(threadOrder) do
-			if threads[key] and threads[key].unread > 0 then
-				activeThreadKey = key
-				break
+	badgeFrame:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		local unread = GetTotalUnread()
+		if unread > 0 then
+			GameTooltip:SetText("WoW DMs (" .. unread .. " unread)", 0.30, 0.78, 1.00)
+		else
+			GameTooltip:SetText("WoW DMs", 0.30, 0.78, 1.00)
+		end
+		GameTooltip:AddLine("Left-click: WoW DMs  •  Right-click: Config", 0.90, 0.90, 0.90)
+		GameTooltip:AddLine("Drag to move", 0.65, 0.70, 0.78)
+		GameTooltip:Show()
+	end)
+	badgeFrame:SetScript("OnLeave", function()
+		GameTooltip:Hide()
+	end)
+
+	badgeFrame:SetScript("OnClick", function(_, button)
+		if button == "LeftButton" then
+			badgeFrame._pinnedVisible = false
+			for _, key in ipairs(threadOrder) do
+				if threads[key] and threads[key].unread > 0 then
+					activeThreadKey = key
+					break
+				end
+			end
+			mod:Open()
+		elseif button == "RightButton" then
+			if type(ns.ToggleConfig) == "function" then
+				ns:ToggleConfig()
 			end
 		end
-		mod:Open()
 	end)
 
 	return badgeFrame
@@ -833,8 +996,8 @@ local function CreateMainWindow()
 			if ok and numBN then
 				for i = 1, numBN do
 					local acc = C_BattleNet.GetFriendAccountInfo(i)
-					if acc and acc.gameAccountInfo and acc.gameAccountInfo.isOnline and acc.accountName and acc.bnetAccountID then
-						AddCandidate(acc.accountName, "BNet", nil, true, acc.bnetAccountID)
+					if acc and acc.gameAccountInfo and acc.gameAccountInfo.isOnline and acc.bnetAccountID then
+						AddCandidate(GetBNetDisplayName(acc, acc.bnetAccountID), "BNet", nil, true, acc.bnetAccountID)
 					end
 				end
 			end
@@ -1207,6 +1370,9 @@ function mod:ClearHistory()
 	threads = {}
 	threadOrder = {}
 	activeThreadKey = nil
+	if MyChatDB then
+		MyChatDB.whisperThreads = nil
+	end
 	if ns.charDB then
 		ns.charDB.whisperThreads = nil
 	end
@@ -1225,7 +1391,8 @@ local function RecordWhisper(outgoing, isBNet, sender, text, guid, bnetID)
 		return
 	end
 
-	local key = isBNet and ("BN:" .. sender) or sender
+	local safeBNetID = (not ns:IsSecret(bnetID) and type(bnetID) == "number") and bnetID or nil
+	local key, display, battleTag = NormalizeThreadKey(sender, isBNet, safeBNetID)
 	local classFile = nil
 	if not isBNet and not ns:IsSecret(guid) and type(guid) == "string" and guid ~= "" and GetPlayerInfoByGUID then
 		local _, cls = GetPlayerInfoByGUID(guid)
@@ -1234,8 +1401,7 @@ local function RecordWhisper(outgoing, isBNet, sender, text, guid, bnetID)
 		end
 	end
 
-	local safeBNetID = (not ns:IsSecret(bnetID) and type(bnetID) == "number") and bnetID or nil
-	local t = EnsureThread(key, sender, isBNet, safeBNetID, classFile)
+	local t = EnsureThread(key, display, isBNet, safeBNetID, classFile, battleTag)
 	local now = time()
 	t.lastTime = now
 	t.lastText = outgoing and ("You: " .. text) or text
@@ -1252,6 +1418,9 @@ local function RecordWhisper(outgoing, isBNet, sender, text, guid, bnetID)
 	end
 
 	SortThreads()
+	if SaveThreads then
+		SaveThreads()
+	end
 
 	local isViewingThis = mainFrame and mainFrame:IsShown() and activeThreadKey == key
 	if not outgoing and not isViewingThis then
@@ -1288,23 +1457,27 @@ local function RecordWhisper(outgoing, isBNet, sender, text, guid, bnetID)
 	mod:RefreshUI()
 end
 
-local function SaveThreads()
-	if not ns.charDB then
+SaveThreads = function()
+	if not MyChatDB then
 		return
 	end
 	if not (ns.db and ns.db.whisperMessenger and ns.db.whisperMessenger.saveHistory) then
-		ns.charDB.whisperThreads = nil
+		MyChatDB.whisperThreads = nil
+		if ns.charDB then
+			ns.charDB.whisperThreads = nil
+		end
 		return
 	end
 
 	local saved = {}
 	for _, key in ipairs(threadOrder) do
 		local t = threads[key]
-		if t and #t.messages > 0 then
+		if t and #t.messages > 0 and not IsKString(t.name) then
 			table.insert(saved, {
 				key = t.key,
 				name = t.name,
 				isBNet = t.isBNet,
+				battleTag = t.battleTag,
 				classFile = t.classFile,
 				lastTime = t.lastTime,
 				lastText = t.lastText,
@@ -1312,24 +1485,59 @@ local function SaveThreads()
 			})
 		end
 	end
-	ns.charDB.whisperThreads = saved
+	MyChatDB.whisperThreads = saved
+end
+
+local function RestoreFromList(saved)
+	if type(saved) ~= "table" then
+		return
+	end
+	for _, item in ipairs(saved) do
+		if type(item) == "table" and type(item.key) == "string" and type(item.name) == "string" and type(item.messages) == "table" then
+			local corruptedBNet = item.isBNet and IsKString(item.name) and not item.battleTag
+			if not corruptedBNet then
+				local liveBNetID = item.isBNet and item.battleTag and FindBNetIDByBattleTag(item.battleTag) or nil
+				local key, display, bTag = NormalizeThreadKey(item.name, item.isBNet, liveBNetID)
+				if item.isBNet and item.battleTag then
+					key = "BN:" .. string.lower(item.battleTag)
+					bTag = item.battleTag
+				elseif item.isBNet and item.key:sub(1, 3) == "BN:" and not IsKString(item.key) then
+					key = item.key
+				end
+				local existed = threads[key] ~= nil
+				local t = EnsureThread(key, display, item.isBNet, liveBNetID, item.classFile, bTag)
+				if existed then
+					for _, m in ipairs(item.messages) do
+						table.insert(t.messages, m)
+					end
+					table.sort(t.messages, function(a, b)
+						return (a.time or 0) < (b.time or 0)
+					end)
+					if (tonumber(item.lastTime) or 0) >= (t.lastTime or 0) then
+						t.lastTime = tonumber(item.lastTime) or t.lastTime
+						t.lastText = tostring(item.lastText or t.lastText)
+					end
+				else
+					t.lastTime = tonumber(item.lastTime) or time()
+					t.lastText = tostring(item.lastText or "")
+					t.messages = item.messages
+				end
+			end
+		end
+	end
 end
 
 local function RestoreThreads()
 	if not (ns.db and ns.db.whisperMessenger and ns.db.whisperMessenger.saveHistory) then
 		return
 	end
-	local saved = ns.charDB and ns.charDB.whisperThreads
-	if type(saved) ~= "table" then
-		return
+	if MyChatDB and type(MyChatDB.whisperThreads) == "table" then
+		RestoreFromList(MyChatDB.whisperThreads)
 	end
-	for _, item in ipairs(saved) do
-		if type(item) == "table" and type(item.key) == "string" and type(item.name) == "string" and type(item.messages) == "table" then
-			local t = EnsureThread(item.key, item.name, item.isBNet, nil, item.classFile)
-			t.lastTime = tonumber(item.lastTime) or time()
-			t.lastText = tostring(item.lastText or "")
-			t.messages = item.messages
-		end
+	if ns.charDB and type(ns.charDB.whisperThreads) == "table" then
+		RestoreFromList(ns.charDB.whisperThreads)
+		ns.charDB.whisperThreads = nil
+		SaveThreads()
 	end
 	SortThreads()
 	activeThreadKey = threadOrder[1]

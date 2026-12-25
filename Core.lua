@@ -248,6 +248,7 @@ ns.DEFAULTS = {
 		suppressInCombat = true,
 		hideFromDefaultChat = true,
 		showBadge = true,
+		badgeSize = 46,
 		badgePos = nil,
 		windowWidth = 580,
 		windowHeight = 420,
